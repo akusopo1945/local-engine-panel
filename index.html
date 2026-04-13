@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LOCAL_PANEL // v3.7.1_DOCS_UPDATED</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Space Grotesk', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+                    colors: { retro: { green: '#00ff41', dark: '#0d0208', light: '#f8fafc', border: '#1e293b', accent: '#3b82f6' } }
+                }
+            }
+        }
+    </script>
+    <style>
+        .neo-shadow { box-shadow: 4px 4px 0px 0px rgba(0,0,0,1); }
+        .dark .neo-shadow { box-shadow: 4px 4px 0px 0px #00ff41; }
+        .neo-button:active { transform: translate(2px, 2px); box-shadow: 2px 2px 0px 0px rgba(0,0,0,1); }
+        .dark .neo-button:active { box-shadow: 2px 2px 0px 0px #00ff41; }
+        @keyframes pulse-line { 0% { stroke-dashoffset: 20; } 100% { stroke-dashoffset: 0; } }
+        .animate-line { stroke-dasharray: 4; animation: pulse-line 2s linear infinite; }
+        .node-hover:hover { cursor: pointer; filter: drop-shadow(0 0 8px #00ff41); transition: all 0.3s; }
+        .doc-section { border-left: 4px solid #00ff41; padding-left: 1.5rem; margin-bottom: 2.5rem; }
+        code { background: rgba(0,255,65,0.1); padding: 0.2rem 0.4rem; border-radius: 4px; font-size: 0.9em; }
+        .protected-node { border-style: dashed !important; border-color: #ef4444 !important; }
+    </style>
+</head>
+<body class="bg-retro-light dark:bg-retro-dark text-slate-900 dark:text-retro-green font-sans transition-theme min-h-screen">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        const TabButton = ({ active, label, onClick }) => (
+            <button onClick={onClick} className={`px-6 py-3 font-bold uppercase tracking-widest text-sm border-2 transition-all neo-button ${active ? 'bg-black text-white border-black dark:bg-retro-green dark:text-black dark:border-retro-green' : 'bg-white text-black border-black hover:bg-slate-50 dark:bg-transparent dark:text-retro-green dark:border-retro-green/30 dark:hover:border-retro-green'} neo-shadow`}>
+                {label}
+            </button>
+        );
+
+        const App = () => {
+            const [isDark, setIsDark] = useState(true);
+            const [activeTab, setActiveTab] = useState('status');
+            const [projects, setProjects] = useState([]);
+            const [loading, setLoading] = useState(true);
+            const [search, setSearch] = useState('');
+            const [selectedProject, setSelectedProject] = useState(null);
+            
+            const [deployData, setDeployData] = useState({ project_name: '', subdomain: '', token: '', ssl: false });
+            const [deploying, setDeploying] = useState(false);
+            const [deployResult, setDeployResult] = useState(null);
+
+            useEffect(() => {
+                if (isDark) document.documentElement.classList.add('dark');
+                else document.documentElement.classList.remove('dark');
+            }, [isDark]);
+
+            const fetchProjects = () => {
+                setLoading(true);
+                fetch('api.php')
+                    .then(res => res.json())
+                    .then(res => { setProjects(res.data); setLoading(false); })
+                    .catch(err => { console.error(err); setLoading(false); });
+            };
+
+            useEffect(() => { fetchProjects(); }, []);
+
+            const workerNodes = useMemo(() => projects.filter(p => p.hierarchy === 'WORKER'), [projects]);
+            const directNodes = useMemo(() => projects.filter(p => p.hierarchy === 'DIRECT'), [projects]);
+
+            const handleDeploy = (e) => {
+                e.preventDefault();
+                if (selectedProject?.is_protected) return;
+                
+                setDeploying(true);
+                setDeployResult(null);
+                fetch('api.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(deployData)
+                })
+                .then(res => res.json())
+                .then(res => {
+                    setDeployResult(res);
+                    setDeploying(false);
+                    if (res.status === 'success') { fetchProjects(); }
+                });
+            };
+
+            const selectNode = (p) => {
+                setSelectedProject(p);
+                setDeployData({ 
+                    project_name: p.id, 
+                    subdomain: p.server_name.includes('.') ? p.server_name.split('.')[0] : '', 
+                    token: '', 
+                    ssl: false 
+                });
+                setActiveTab('deploy');
+            };
+
+            return (
+                <div className="max-w-6xl mx-auto p-4 md:p-10">
+                    <div className="flex justify-between items-center mb-6">
+                        <div className="text-[10px] font-mono opacity-50 uppercase tracking-widest">[ SYSTEM_STATUS: NOMINAL ]</div>
+                        <button onClick={() => setIsDark(!isDark)} className="p-3 border-2 border-black dark:border-retro-green bg-white dark:bg-black neo-shadow neo-button text-xs font-bold">
+                            {isDark ? '☀️ LIGHT_UI' : '🌙 DARK_UI'}
+                        </button>
+                    </div>
+
+                    <header className="mb-12">
+                        <div className="flex flex-col md:flex-row items-center gap-6">
+                            <div className="w-20 h-20 bg-black dark:bg-retro-green flex items-center justify-center neo-shadow text-white dark:text-black font-black text-3xl">AK:</div>
+                            <div className="text-center md:text-left">
+                                <h1 className="text-4xl md:text-6xl font-black uppercase tracking-tighter leading-none mb-1">Local Engine</h1>
+                                <p className="font-mono text-[10px] uppercase tracking-[0.4em] opacity-60">Automated Network Infrastructure // v3.7.1</p>
+                            </div>
+                        </div>
+                    </header>
+
+                    <nav className="flex flex-wrap gap-4 mb-12">
+                        <TabButton active={activeTab === 'status'} label="[ SERVICES ]" onClick={() => setActiveTab('status')} />
+                        <TabButton active={activeTab === 'map'} label="[ TOPOLOGY ]" onClick={() => setActiveTab('map')} />
+                        <TabButton active={activeTab === 'deploy'} label="[ DEPLOY_NEW ]" onClick={() => setActiveTab('deploy')} />
+                        <TabButton active={activeTab === 'docs'} label="[ DOCUMENTATION ]" onClick={() => setActiveTab('docs')} />
+                    </nav>
+
+                    <main className="min-h-[600px]">
+                        {activeTab === 'status' && (
+                            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+                                {projects.filter(p => p.name.toLowerCase().includes(search.toLowerCase())).map(project => (
+                                    <div key={project.id} onClick={() => selectNode(project)} className={`p-6 border-2 border-black dark:border-retro-green bg-white dark:bg-black/40 neo-shadow cursor-pointer hover:bg-slate-50 dark:hover:bg-white/5 transition-all ${project.is_protected ? 'protected-node' : ''}`}>
+                                        <div className="flex justify-between items-start mb-4 border-b-2 border-black dark:border-retro-green pb-2">
+                                            <h3 className="text-xl font-bold uppercase tracking-tighter truncate">{project.name}</h3>
+                                            {project.is_protected && <span className="text-[8px] font-black bg-red-500 text-white px-1 animate-pulse">LOCKED</span>}
+                                        </div>
+                                        <div className="space-y-2 font-mono text-[10px]">
+                                            <div className="flex justify-between"><span className="opacity-40">ROUTE:</span> <span className={project.hierarchy === 'WORKER' ? 'text-blue-500' : 'text-orange-500'}>{project.hierarchy}</span></div>
+                                            <div className="flex justify-between"><span className="opacity-40">DOMAIN:</span> <span className="font-bold truncate max-w-[150px]">{project.server_name}</span></div>
+                                            <div className="flex justify-between"><span className="opacity-40">TYPE:</span> <span className="font-bold">{project.type}</span></div>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+
+                        {activeTab === 'map' && (
+                            <div className="p-4 border-4 border-black dark:border-retro-green bg-white dark:bg-black/40 neo-shadow relative overflow-hidden min-h-[700px]">
+                                <svg width="100%" height="650" viewBox="0 0 1000 650" className="font-mono">
+                                    <g transform="translate(300, 50)" className="node-hover">
+                                        <rect x="-80" y="-25" width="160" height="50" fill={isDark ? '#00ff41' : '#3b82f6'} className="neo-shadow" />
+                                        <text y="5" textAnchor="middle" fill={isDark ? '#000' : '#fff'} className="font-black text-xs uppercase">Cloudflare Worker</text>
+                                    </g>
+                                    <g transform="translate(500, 200)" className="node-hover">
+                                        <rect x="-70" y="-25" width="140" height="50" fill="none" stroke={isDark ? '#00ff41' : '#000'} strokeWidth="2" className="neo-shadow" />
+                                        <text y="5" textAnchor="middle" fill={isDark ? '#00ff41' : '#000'} className="font-black text-xs uppercase">VPS_MASTER</text>
+                                    </g>
+                                    <g transform="translate(700, 50)" className="node-hover">
+                                        <rect x="-80" y="-25" width="160" height="50" fill={isDark ? '#f97316' : '#ea580c'} className="neo-shadow" />
+                                        <text y="5" textAnchor="middle" fill="#fff" className="font-black text-xs uppercase">Direct DuckDNS</text>
+                                    </g>
+                                    <path d="M 300 80 L 450 180" stroke={isDark ? '#00ff41' : '#3b82f6'} strokeWidth="1" fill="none" className="animate-line" />
+                                    <path d="M 700 80 L 550 180" stroke={isDark ? '#f97316' : '#ea580c'} strokeWidth="1" fill="none" className="animate-line" />
+                                    
+                                    {projects.map((p, i) => {
+                                        const side = p.hierarchy === 'WORKER' ? 'left' : 'right';
+                                        const sideIndex = projects.filter(item => item.hierarchy === p.hierarchy).indexOf(p);
+                                        const x = side === 'left' ? 100 + (sideIndex * 120) : 600 + (sideIndex * 120);
+                                        const y = 450;
+                                        return (
+                                            <g key={p.id} transform={`translate(${x}, ${y})`} className="node-hover" onClick={() => selectNode(p)}>
+                                                <line x1="0" y1="0" x2={500 - x} y2={-250} stroke={p.hierarchy === 'WORKER' ? (isDark ? '#00ff4144' : '#3b82f644') : '#f9731644'} strokeWidth="1" />
+                                                <circle r="7" fill={p.is_protected ? '#ef4444' : (p.hierarchy === 'WORKER' ? (isDark ? '#00ff41' : '#3b82f6') : '#f97316')} stroke={p.is_protected ? '#fff' : 'none'} strokeWidth="2" />
+                                                <text y="20" textAnchor="middle" className="text-[8px] fill-current font-black">{p.name}</text>
+                                                {p.is_protected && <text y="-12" textAnchor="middle" className="text-[6px] fill-red-500 font-black uppercase tracking-tighter">Protected</text>}
+                                            </g>
+                                        );
+                                    })}
+                                </svg>
+                            </div>
+                        )}
+
+                        {activeTab === 'deploy' && (
+                            <div className="max-w-2xl mx-auto">
+                                <form onSubmit={handleDeploy} className={`space-y-6 border-2 border-black dark:border-retro-green p-8 neo-shadow bg-white dark:bg-black ${selectedProject?.is_protected ? 'opacity-70 grayscale' : ''}`}>
+                                    <div className="flex justify-between items-center border-b-2 border-black dark:border-retro-green pb-2 mb-6">
+                                        <h2 className="text-2xl font-black uppercase">
+                                            {selectedProject ? `Node: ${selectedProject.name}` : 'Initialize New Node'}
+                                        </h2>
+                                        {selectedProject?.is_protected && <span className="bg-red-500 text-white text-[10px] font-black px-2 py-1">READ ONLY</span>}
+                                    </div>
+
+                                    {selectedProject?.is_protected && (
+                                        <div className="p-4 bg-red-500/10 border border-red-500 text-red-500 font-mono text-[10px] mb-6">
+                                            [!] PROTECTED_SYSTEM_NODE: Modifikasi atau penghapusan melalui panel ini dinonaktifkan untuk menjaga integritas sistem.
+                                        </div>
+                                    )}
+
+                                    <div className="space-y-4">
+                                        <div><label className="text-[10px] font-mono uppercase opacity-60">Project Name</label>
+                                        <input disabled={selectedProject?.is_protected} required type="text" value={deployData.project_name} onChange={e => setDeployData({...deployData, project_name: e.target.value})} className="w-full p-3 border-2 border-black dark:border-retro-green bg-transparent font-mono text-sm outline-none" /></div>
+                                        <div><label className="text-[10px] font-mono uppercase opacity-60">Subdomain</label>
+                                        <input disabled={selectedProject?.is_protected} required type="text" value={deployData.subdomain} onChange={e => setDeployData({...deployData, subdomain: e.target.value})} className="w-full p-3 border-2 border-black dark:border-retro-green bg-transparent font-mono text-sm outline-none" /></div>
+                                        <div><label className="text-[10px] font-mono uppercase opacity-60">DuckDNS Token</label>
+                                        <input disabled={selectedProject?.is_protected} required type="password" value={deployData.token} onChange={e => setDeployData({...deployData, token: e.target.value})} className="w-full p-3 border-2 border-black dark:border-retro-green bg-transparent font-mono text-sm outline-none" /></div>
+                                    </div>
+                                    
+                                    {!selectedProject?.is_protected && (
+                                        <button disabled={deploying} type="submit" className={`w-full py-4 border-2 border-black dark:border-retro-green font-black uppercase tracking-widest neo-shadow neo-button ${deploying ? 'opacity-50' : 'bg-black text-white dark:bg-retro-green dark:text-black'}`}>
+                                            {deploying ? 'Processing...' : (selectedProject ? '[ SYNC_NODE ]' : '[ INITIALIZE_NODE ]')}
+                                        </button>
+                                    )}
+                                    
+                                    {selectedProject && <button type="button" onClick={() => {setSelectedProject(null); setDeployData({project_name:'', subdomain:'', token:'', ssl:false})}} className="w-full mt-4 py-2 border-2 border-black dark:border-retro-green font-black neo-shadow neo-button uppercase text-xs">Clear Selection</button>}
+                                </form>
+                            </div>
+                        )}
+
+                        {activeTab === 'docs' && (
+                            <div className="max-w-4xl mx-auto bg-white dark:bg-black/40 border-2 border-black dark:border-retro-green p-8 md:p-12 neo-shadow font-mono text-sm">
+                                <h2 className="text-3xl font-black uppercase mb-10 border-b-4 border-black dark:border-retro-green pb-4 inline-block">System Documentation</h2>
+                                
+                                <div className="doc-section">
+                                    <h3 className="text-xl font-bold uppercase mb-4 text-blue-500">1. Arsitektur Routing (Dual-Hierarchy)</h3>
+                                    <p className="mb-4 opacity-80 leading-relaxed">Server mengelola dua jalur akses internet yang berbeda:</p>
+                                    <ul className="list-disc list-inside space-y-4 opacity-80">
+                                        <li>
+                                            <strong className="text-blue-500">Worker Path (nip.io/sslip.io):</strong> 
+                                            Request masuk melalui Cloudflare Workers. Worker mengubah domain publik menjadi domain internal VPS menggunakan pola <code>project.IP.nip.io</code>. 
+                                            Sangat berguna untuk menyembunyikan IP VPS asli di balik proxy Cloudflare.
+                                        </li>
+                                        <li>
+                                            <strong className="text-orange-500">Direct Path (DuckDNS):</strong> 
+                                            Request langsung menuju VPS menggunakan domain <code>duckdns.org</code>. Jalur ini lebih cepat karena tanpa perantara Worker, 
+                                            dan sering digunakan sebagai origin utama atau untuk project internal/dev.
+                                        </li>
+                                    </ul>
+                                </div>
+
+                                <div className="doc-section border-red-500">
+                                    <h3 className="text-xl font-bold uppercase mb-4 text-red-500">2. System Protection (LOCKED Nodes)</h3>
+                                    <p className="mb-4 opacity-80 leading-relaxed">Demi integritas infrastruktur, node tertentu ditandai sebagai <code className="text-red-500 font-bold">LOCKED</code>:</p>
+                                    <ul className="list-disc list-inside space-y-2 opacity-80">
+                                        <li><strong>Local Panel:</strong> Dashboard pengelola ini tidak dapat diubah atau dihapus melalui interface web untuk mencegah "Self-Lockout".</li>
+                                        <li>Jika Anda mengklik node ini, form deployment akan menjadi <strong>Read-Only</strong>.</li>
+                                        <li>Perubahan pada node ini hanya dapat dilakukan secara manual melalui terminal oleh administrator.</li>
+                                    </ul>
+                                </div>
+
+                                <div className="doc-section">
+                                    <h3 className="text-xl font-bold uppercase mb-4 text-blue-500">3. Automation Engine</h3>
+                                    <p className="mb-4 opacity-80 leading-relaxed">Proses inisialisasi menggunakan script <code>setup-project.sh</code> yang melakukan:</p>
+                                    <div className="grid md:grid-cols-2 gap-4 text-xs">
+                                        <div className="p-3 bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10">
+                                            <strong>DNS Sync:</strong> Mengirim payload ke DuckDNS untuk update record IP otomatis.
+                                        </div>
+                                        <div className="p-3 bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10">
+                                            <strong>Nginx Inject:</strong> Membuat file vhost dengan filter Real IP Cloudflare.
+                                        </div>
+                                        <div className="p-3 bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10">
+                                            <strong>SSL Auto-Provision:</strong> Menjalankan Certbot non-interaktif untuk HTTPS.
+                                        </div>
+                                        <div className="p-3 bg-black/5 dark:bg-white/5 border border-black/10 dark:border-white/10">
+                                            <strong>Sudo Bypass:</strong> www-data diizinkan menjalankan script via <code>/etc/sudoers.d/</code>.
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="mt-12 pt-8 border-t border-black dark:border-retro-green/20 text-center opacity-40 text-[10px]">
+                                    BUILD: v3.7.1 // LAST_SYNC: APRIL_2026 // AKUNCILIK_LABS
+                                </div>
+                            </div>
+                        )}
+                    </main>
+
+                    <footer className="mt-20 py-10 border-t-2 border-black dark:border-retro-green/20 text-center font-mono text-[10px] uppercase opacity-40">
+                        AKUNCILIK_LABS // v3.7.1_HIERARCHY_STABLE
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
